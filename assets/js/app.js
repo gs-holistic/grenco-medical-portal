@@ -1965,6 +1965,14 @@
     });
     clearBtn.addEventListener("click", function () { input.value = ""; wrap.classList.remove("has-q"); input.focus(); refresh(); });
     document.addEventListener("mousedown", function (e) { if (isOpen && !wrap.contains(e.target)) closePop(); });
+    // Safari (Mac and iOS) does not focus a button or link on click, so pressing a
+    // result blurred the input with no relatedTarget, the focusout below closed the
+    // list, and the click landed on nothing. Keep focus in the input while a result
+    // is pressed; the click still fires. Chrome focuses the button, so Chromium QA
+    // never showed this.
+    if (pop) pop.addEventListener("mousedown", function (e) {
+      if (e.target.closest && e.target.closest("button, a")) e.preventDefault();
+    });
     // Tabbing away must not leave a 560px overlay open reporting aria-expanded.
     wrap.addEventListener("focusout", function (e) {
       if (isOpen && !wrap.contains(e.relatedTarget)) closePop();
