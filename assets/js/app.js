@@ -24,10 +24,6 @@
   var today = new Date();
   function daysSince(iso) { return Math.floor((today - new Date(iso)) / 86400000); }
   function isNew(p) { return daysSince(p.added) <= CFG.newWindowDays; }
-  function fmtDate(iso) {
-    // Parse as local midnight so an ISO date doesn't shift a day in US timezones.
-    return new Date(iso + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  }
   function icon(name) {
     var paths = {
       search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
@@ -1054,7 +1050,7 @@
       var fullName = p.name.indexOf(BRANDS[p.brand].name) === 0 ? p.name : BRANDS[p.brand].name + " " + p.name;
       setTitle(fullName);
 
-      var stat = p.total + " assets" + (p.videos && p.videos.length ? " · " + p.videos.length + " videos" : "") + " · updated " + fmtDate(p.added);
+      var stat = p.total + " assets" + (p.videos && p.videos.length ? " · " + p.videos.length + " videos" : "");
       d.innerHTML =
         (home ? "" : '<button class="back" id="back-btn">' + icon("arrowLeft") + " Back to library</button>") +
         '<div class="detail-hero">' +
@@ -1427,8 +1423,11 @@
       var ext = isExtVideo(file);   // YouTube (or other external) video link
       var hasImg = !!file.thumb;
       var lbAttr = "", ytAttr = "", badge = "";
-      if (ext && hasImg) {
-        ytAttr = ' data-yt="' + file.url + '"';
+      // Dropbox MP4s play in Dropbox's own player, like the video cards below.
+      // The lightbox can only show their still frame, which looked broken.
+      var watch = ext ? file.url : (file.type === "video" && file.link ? file.link : "");
+      if (watch && hasImg) {
+        ytAttr = ' data-yt="' + watch + '"';
         badge = '<span class="play-badge">' + icon("play") + "</span>";
       } else if (hasImg) {
         lbAttr = ' data-lbidx="' + items.length + '"';
@@ -1440,8 +1439,8 @@
       return (
         '<div class="gcell' + (on ? " sel" : "") + '" data-key="' + key + '">' +
           '<label class="gselect"><input type="checkbox" class="gcheck"' + (on ? " checked" : "") + ' aria-label="Select ' + fileLabel(file) + '"/></label>' +
-          '<div class="gthumb' + (ext ? " is-video" : "") + '"' + lbAttr + ytAttr +
-            ((lbAttr || ytAttr) ? ' role="button" tabindex="0" aria-label="' + escapeHTML((ext ? "Play " : "Preview ") + fileLabel(file)) + '"' : "") + ">" + thumb +
+          '<div class="gthumb' + (watch ? " is-video" : "") + '"' + lbAttr + ytAttr +
+            ((lbAttr || ytAttr) ? ' role="button" tabindex="0" aria-label="' + escapeHTML((watch ? "Play " : "Preview ") + fileLabel(file)) + '"' : "") + ">" + thumb +
             (file.format ? '<span class="gfmt">' + file.format + "</span>" : "") + "</div>" +
           '<div class="gbar"><span class="gn">' + fileLabel(file) + '</span>' +
           '<span class="ga">' +
