@@ -480,6 +480,7 @@
     return out;
   }
   function openMaterials() {
+    document.body.classList.remove("has-selection");
     $("#home").style.display = "none";
     $("#detail").style.display = "none";
     $("#styleguide").style.display = "none";
@@ -656,7 +657,9 @@
       // 3 — Certify
       '<div class="section-head"><span class="trn-sec-n">3</span><h2>Get Certified</h2></div>' +
       '<p class="trn-lead">' + icon("info") + " Answer all " + t.quiz.length + " questions. Score " + t.passPct + "% or higher to earn your certificate.</p>" +
+      (cert ? '<div id="trn-saved"><div class="trn-certactions"><button class="btn ghost" id="trn-view">' + icon("award") + ' View your certificate</button></div><div id="trn-cert"></div></div>' : "") +
       '<div id="trn-quiz"></div>';
+    if (cert) $("#trn-view").addEventListener("click", function () { showCertificate(p, t, cert.name, cert.date, cert.score); });
 
     $("#trn-back").addEventListener("click", function () { navTo(p); });
     bindVideoHub(pg, p);
@@ -752,6 +755,7 @@
       $("#trn-retry").addEventListener("click", function () { renderQuiz(p, t); window.scrollTo({ top: $("#trn-quiz").offsetTop - 80, behavior: "smooth" }); });
       return;
     }
+    var saved = $("#trn-saved"); if (saved) saved.remove();   // only one #trn-cert at a time
     res.innerHTML = '<div class="trn-result pass">' +
       '<div class="trn-score">' + pct + '%<span>' + correct + " / " + t.quiz.length + "</span></div>" +
       '<div class="trn-result-txt"><strong>' + icon("check") + " You passed!</strong>" +
@@ -822,7 +826,8 @@
     x.font = "400 20px 'DM Sans', Arial, sans-serif";
     x.fillText("This certifies that", cx, 330);
     x.fillStyle = "#ffffff";
-    x.font = "700 64px 'Marcellus', Georgia, serif";
+    var fs = 64;   // shrink a long name until it fits inside the border
+    do { x.font = "700 " + fs + "px 'Marcellus', Georgia, serif"; fs -= 2; } while (x.measureText(nm).width > W - 200 && fs > 20);
     x.fillText(nm, cx, 420);
     x.fillStyle = "#F0A17A"; x.fillRect(cx - 120, 450, 240, 3);
     x.fillStyle = "rgba(255,255,255,0.7)";
@@ -871,6 +876,7 @@
       "</div>";
   }
   function openLocator() {
+    document.body.classList.remove("has-selection");
     $("#home").style.display = "none";
     $("#detail").style.display = "none";
     $("#styleguide").style.display = "none";
@@ -941,12 +947,13 @@
   function submitLocatorRequest() {
     var stores = $$("#loc-stores .loc-store");
     var blocks = [], valid = 0;
-    stores.forEach(function (s, i) {
+    stores.forEach(function (s) {
       var g = function (f) { var el = s.querySelector('[data-f="' + f + '"]'); return el ? el.value.trim() : ""; };
       var name = g("name"), address = g("address"), phone = g("phone"), website = g("website");
-      if (name || address || phone || website) valid++;
+      if (!(name || address || phone || website)) return;   // skip an empty "Add another" block
+      valid++;
       blocks.push(
-        "Pharmacy " + (i + 1) + ":" +
+        "Pharmacy " + valid + ":" +
         "\n  Pharmacy Name: " + name +
         "\n  Address: " + address +
         "\n  Phone: " + phone +
@@ -955,6 +962,8 @@
     });
     if (!valid) { toast("Add at least one pharmacy's details first"); return; }
     var v = function (id) { var el = $(id); return el ? el.value.trim() : ""; };
+    if (!v("#loc-contact-name")) { toast("Add your name so we can reply"); $("#loc-contact-name").focus(); return; }
+    if (!/^\S+@\S+\.\S+$/.test(v("#loc-contact-email"))) { toast("Add a valid email address so we can reply"); $("#loc-contact-email").focus(); return; }
     var body = "Pharmacy Locator Request — please add the following pharmacy location(s) to the locator on grencomedical.com." +
       "\n\nSubmitted by: " + v("#loc-contact-name") +
       "\nContact Email: " + v("#loc-contact-email") +
@@ -1485,7 +1494,7 @@
       b.addEventListener("click", function () {
         var url = b.getAttribute("data-copy");
         if (!url || url === "#") { toast("No link yet"); return; }
-        copyText(url, "Link copied");
+        copyText(new URL(url, location.href).href, "Link copied");
       });
     });
   }
