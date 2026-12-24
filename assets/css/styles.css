@@ -661,7 +661,10 @@ a.logo-tile { cursor: pointer; }
 
 /* Subtle content fade-in when a page renders. */
 @keyframes fadeUp { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
-.page-anim { animation: fadeUp 0.28s ease both; }
+/* backwards, not both: a finished transform that keeps filling makes this the
+   containing block for the fixed selection bar and pushes it off screen. */
+.page-anim { animation: fadeUp 0.28s ease backwards; }
+body.has-selection .to-top { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .page-anim { animation: none; }
   .to-top { transition: none; }

@@ -155,6 +155,17 @@
     openDetail(PRIMARY, null, true);
     if (location.hash) { ignoreHash = true; location.hash = ""; }
   }
+  // Leaving a sub-page without a hash change (logo, search, "Logos & assets")
+  // must still clear its address, or the same link does nothing next time.
+  function clearHash() {
+    if (location.hash) history.pushState(null, "", location.pathname + location.search);
+  }
+  // An address we don't know: show the portal and drop the hash in place. Adding
+  // a history entry here would trap the Back button.
+  function routeUnknown() {
+    openDetail(PRIMARY, null, true);
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+  }
   function route() {
     var parts = location.hash.replace(/^#/, "").split("/");
     var mp = $("#materials-page"); if (mp && parts[0] !== "materials") mp.style.display = "none";
@@ -167,10 +178,10 @@
     if (parts[0] === "train") {
       var tp = PRODUCTS.filter(function (x) { return x.brand === parts[1] && slugify(x.name) === parts.slice(2).join("/"); })[0];
       if (tp && window.PORTAL_TRAINING && window.PORTAL_TRAINING[tp.name]) { openTraining(tp); return; }
-      navHome(); return;
+      routeUnknown(); return;
     }
     var p = productFromHash();
-    if (p) openDetail(p, null, p === PRIMARY); else navHome();
+    if (p) openDetail(p, null, p === PRIMARY); else routeUnknown();
   }
 
   // ---- clipboard -----------------------------------------------------------
@@ -199,7 +210,7 @@
     var q = location.search.replace(/^\?/, "");
     if (!q) return;
     var params = {};
-    q.split("&").forEach(function (kv) { var p = kv.split("="); params[p[0]] = decodeURIComponent(p[1] || ""); });
+    q.split("&").forEach(function (kv) { var p = kv.split("="); var v; try { v = decodeURIComponent(p[1] || ""); } catch (e) { v = ""; } params[p[0]] = v; });
     if (params.b && BRANDS[params.b]) state.view = params.b;
     if (params.t) state.type = params.t;
     if (params.q) state.query = params.q;
@@ -602,6 +613,7 @@
   function fullProductName(p) { return p.name.indexOf(BRANDS[p.brand].name) === 0 ? p.name : BRANDS[p.brand].name + " " + p.name; }
 
   function openTraining(p) {
+    document.body.classList.remove("has-selection");   // or the scroll-to-top button stays hidden
     $("#home").style.display = "none";
     $("#detail").style.display = "none";
     $("#styleguide").style.display = "none";
@@ -978,6 +990,7 @@
     var home = isHome || p === PRIMARY;
     $("#home").style.display = "none";
     $("#styleguide").style.display = "none";
+    ["#materials-page", "#locator-page", "#training-page"].forEach(function (s) { var e = $(s); if (e) e.style.display = "none"; });
     var dBrowse = $("#browse"); if (dBrowse) dBrowse.style.display = "none";
     // On the landing we keep the branded hero band above the product; on a
     // sub-page (training, etc.) it's hidden.
@@ -1045,7 +1058,7 @@
       d.innerHTML =
         (home ? "" : '<button class="back" id="back-btn">' + icon("arrowLeft") + " Back to library</button>") +
         '<div class="detail-hero">' +
-          '<div class="detail-cover-lg' + (p.cover ? " clickable" : "") + '"' + (p.cover ? ' id="hero-cover"' : "") + ">" + coverHTML(p, true) + "</div>" +
+          '<div class="detail-cover-lg' + (p.cover ? " clickable" : "") + '"' + (p.cover ? ' id="hero-cover" role="button" tabindex="0" aria-label="Enlarge product image"' : "") + ">" + coverHTML(p, true) + "</div>" +
           '<div class="detail-info">' +
             '<div class="detail-eyebrow">' + typeLine + "</div>" +
             "<h2>" + fullName + "</h2>" +
@@ -1131,6 +1144,7 @@
       var trainEntry = $("#train-entry"); if (trainEntry) trainEntry.addEventListener("click", function () { navTraining(p); });
       var heroCover = $("#hero-cover");
       if (heroCover) heroCover.addEventListener("click", function () { openLightbox([{ src: p.cover, name: fullName, url: p.cover }], 0); });
+      if (heroCover) pressable(heroCover);
       $("#dl-all").addEventListener("click", function () { downloadAll(p); });
       $("#copy-link").addEventListener("click", function () {
         var url = location.origin + location.pathname + productHash(p);
@@ -1418,7 +1432,7 @@
         badge = '<span class="play-badge">' + icon("play") + "</span>";
       } else if (hasImg) {
         lbAttr = ' data-lbidx="' + items.length + '"';
-        items.push({ src: file.thumb, name: fileLabel(file), url: file.url || "#", file: fileDl(file) || null });
+        items.push({ src: file.thumb, name: fileLabel(file), url: file.link || file.url || "#", file: fileDl(file) || null });
       }
       var thumb = hasImg
         ? '<img src="' + file.thumb + '" alt="' + file.name + '" loading="lazy" onerror="this.parentNode.innerHTML=window.__icon(\'' + (typeIcon[file.type] || "file") + '\')"/>' + badge
@@ -1431,7 +1445,7 @@
             (file.format ? '<span class="gfmt">' + file.format + "</span>" : "") + "</div>" +
           '<div class="gbar"><span class="gn">' + fileLabel(file) + '</span>' +
           '<span class="ga">' +
-            '<span data-copy="' + (file.url || "#") + '" title="Copy link" role="button" tabindex="0" aria-label="' + escapeHTML("Copy link to " + fileLabel(file)) + '">' + icon("link") + "</span>" +
+            '<span data-copy="' + (file.link || file.url || "#") + '" title="Copy link" role="button" tabindex="0" aria-label="' + escapeHTML("Copy link to " + fileLabel(file)) + '">' + icon("link") + "</span>" +
             '<span data-dl="' + (ext ? (file.url || "#") : (fileDl(file) || "#")) + '" data-name="' + fileLabel(file) + '" title="' + (ext ? "Watch on YouTube" : "Download") + '" role="button" tabindex="0" aria-label="' + escapeHTML((ext ? "Watch " + fileLabel(file) + " on YouTube" : "Download " + fileLabel(file))) + '">' + icon(ext ? "play" : "download") + "</span>" +
           "</span></div>" +
         "</div>"
@@ -1489,6 +1503,16 @@
   function directDownload(href, name) {
     if (!href || href === "#") { toast("Download coming soon"); return; }
     var crossOrigin = /^https?:\/\//i.test(href) && href.indexOf(location.origin) !== 0;
+    // Dropbox sends these as attachments, so a hidden frame downloads each one
+    // without opening a tab. Popup blockers allow only one new tab per click,
+    // which used to stop a multi-file download after the first file.
+    if (/^https:\/\/dl\.dropboxusercontent\.com\//.test(href)) {
+      var fr = document.createElement("iframe");
+      fr.hidden = true; fr.title = "Download"; fr.src = href;
+      document.body.appendChild(fr);
+      setTimeout(function () { fr.remove(); }, 120000);
+      return;
+    }
     var a = document.createElement("a");
     a.href = href;
     if (crossOrigin) { a.target = "_blank"; a.rel = "noopener"; }
@@ -1910,8 +1934,9 @@
       var h = $("#docs-head");
       if (h) { h.scrollIntoView({ behavior: scrollBehavior(), block: "start" }); focusTarget(h); }
     }
-    function openCat(folder) { openDetail(product, folder, true); setTimeout(scrollToDocs, 40); }
+    function openCat(folder) { clearHash(); openDetail(product, folder, true); setTimeout(scrollToDocs, 40); }
     function openFile(r) {
+      clearHash();
       openDetail(product, r.folder, true);
       var key = fileKey(r.folder, r.file);
       var cell = $$(".gcell", $("#gallery")).filter(function (c) { return c.getAttribute("data-key") === key; })[0];
@@ -1929,6 +1954,7 @@
       if (th) setTimeout(function () { th.click(); }, 90);
     }
     function openVideo(r) {
+      clearHash();
       openDetail(product, null, true);
       var card = $$(".vcard").filter(function (c) { var t = $(".vtitle", c); return t && t.textContent.trim() === r.file.name; })[0];
       if (!card) { scrollToDocs(); return; }
@@ -1989,6 +2015,7 @@
     // nav "Logos & assets" link scrolls down to the de-emphasized resources strip.
     var navGuides = $("#nav-guides");
     if (navGuides) navGuides.addEventListener("click", function () {
+      clearHash();
       openDetail(PRIMARY, "Logos", true);
       var g = $("#docs-head"); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" });
     });
@@ -2010,7 +2037,7 @@
     $("#lb-copy").addEventListener("click", function () {
       var u = lbCurrent().url;
       if (!u || u === "#") { toast("No link yet"); return; }
-      copyText(u, "Link copied");
+      copyText(new URL(u, location.href).href, "Link copied");
     });
     $("#lb-dl").addEventListener("click", function () { var it = lbCurrent(); if (it.file) directDownload(it.file, it.name); else downloadOne(it.url); });
     $("#lightbox").addEventListener("click", function (e) {
