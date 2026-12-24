@@ -7,7 +7,12 @@ name: Dropbox sync
 on:
   schedule:
     - cron: "0 7 * * *"   # daily at 07:00 UTC
-  workflow_dispatch: {}    # allow manual runs
+  workflow_dispatch:       # allow manual runs
+    inputs:
+      allow_shrink:
+        description: "Files were removed from Dropbox on purpose"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -19,14 +24,16 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    # A normal run takes 2 minutes. On 11 Nov 2026 apt hung for 83.
+    timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "24"
 
       # The sync builds thumbnails: pdftoppm (poppler), ffmpeg (video frames),
       # convert (ImageMagick) and gs (Ghostscript) for PDF/AI logos.
@@ -38,6 +45,7 @@ jobs:
           DROPBOX_APP_KEY: ${{ secrets.DROPBOX_APP_KEY }}
           DROPBOX_APP_SECRET: ${{ secrets.DROPBOX_APP_SECRET }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          ALLOW_SHRINK: ${{ inputs.allow_shrink }}
         run: node scripts/dropbox-sync.mjs
 
       - name: Commit updated assets
@@ -47,6 +55,14 @@ jobs:
           git add assets/data/synced.js assets/synced 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No asset changes to commit."
+            # GitHub turns off scheduled workflows in a public repo after 60 days
+            # without activity. The Dropbox files can go months unchanged, so
+            # leave an empty commit when the last one is over 40 days old.
+            age=$(( ( $(date +%s) - $(git log -1 --format=%ct) ) / 86400 ))
+            if [ "$age" -ge 40 ]; then
+              git commit --allow-empty -m "chore: keep the scheduled sync active"
+              git push
+            fi
           else
             git commit -m "chore: sync Dropbox assets"
             git push

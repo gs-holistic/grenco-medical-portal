@@ -14,7 +14,7 @@
    under assets/synced/<slug>/, so unchanged files are never re-downloaded.
    Writes window.PORTAL_SYNCED into assets/data/synced.js.
    ========================================================================== */
-import { writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync, createWriteStream } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, unlinkSync, createWriteStream } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { Readable } from "node:stream";
@@ -24,8 +24,43 @@ const APP_KEY = process.env.DROPBOX_APP_KEY;
 const APP_SECRET = process.env.DROPBOX_APP_SECRET;
 const REFRESH = process.env.DROPBOX_REFRESH_TOKEN;
 if (!APP_KEY || !APP_SECRET || !REFRESH) {
-  console.error("Missing DROPBOX_* env vars — nothing to sync.");
-  process.exit(0);
+  // Fail, don't skip: exit 0 here would show a green run every day while the
+  // portal silently stopped updating (e.g. a deleted or renamed secret).
+  console.error("Missing DROPBOX_* env vars — cannot sync.");
+  process.exit(1);
+}
+
+// The last committed sync, used to refuse a listing that has suddenly shrunk.
+// `null` (first run, or an unreadable file) skips the comparison only.
+function readPrevious() {
+  try {
+    const t = readFileSync("assets/data/synced.js", "utf8");
+    return JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+  } catch { return null; }
+}
+const PREVIOUS = readPrevious();
+// Set by the manual-run checkbox when files really were removed from Dropbox.
+const ALLOW_SHRINK = process.env.ALLOW_SHRINK === "true";
+const MIN_KEEP = 0.75;   // refuse to publish below 75% of the last file count
+
+// Returns the reasons this result must not be published (empty = safe).
+function shrinkProblems(name, folders, folderLinks) {
+  const all = Object.values(folders).flat();
+  const problems = [];
+  if (!all.length) problems.push("Dropbox returned 0 files");
+  const noLink = all.filter((f) => !f.link).length;
+  if (noLink) problems.push(`${noLink} of ${all.length} files have no Dropbox link`);
+  const noFolderLink = Object.keys(folders).filter((k) => !folderLinks[k]);
+  if (noFolderLink.length) problems.push("no folder link for: " + noFolderLink.join(", "));
+  const before = PREVIOUS && PREVIOUS[name] && PREVIOUS[name].folders;
+  if (before && !ALLOW_SHRINK) {
+    const was = Object.values(before).flat().length;
+    if (all.length < was * MIN_KEEP) problems.push(`file count fell from ${was} to ${all.length}`);
+    for (const k of Object.keys(before)) {
+      if (before[k].length && !(folders[k] && folders[k].length)) problems.push(`folder "${k}" had ${before[k].length} files and now has none`);
+    }
+  }
+  return problems;
 }
 
 // Products to sync: portal product name → its public Dropbox shared-folder link.
@@ -341,6 +376,14 @@ for (const p of PRODUCTS) {
       out.push({ name: f.displayName || f.name.replace(/\.[^.]+$/, ""), type, format: e.toUpperCase(), url: p.link, thumb, file: fileRel, link: share || undefined });
     }
     if (out.length) folders[spec.name] = (folders[spec.name] || []).concat(out);  // concat so aliased names merge
+  }
+
+  // Check BEFORE pruning or writing anything. Throwing fails the job, so the
+  // commit step is skipped, the live portal keeps its last good files, and
+  // GitHub emails about the red run.
+  const problems = shrinkProblems(p.name, folders, folderLinks);
+  if (problems.length) {
+    throw new Error(`Refusing to publish ${p.name}: ${problems.join("; ")}. If files were removed on purpose, run the workflow by hand with "allow_shrink" ticked.`);
   }
 
   // Prune thumbnails / originals for files that no longer exist.
