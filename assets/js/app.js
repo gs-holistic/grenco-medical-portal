@@ -163,12 +163,13 @@
     if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   }
   function route() {
+    if (lbOpen()) closeLightbox();   // Back must not leave a photo covering the next page
     var parts = location.hash.replace(/^#/, "").split("/");
     var mp = $("#materials-page"); if (mp && parts[0] !== "materials") mp.style.display = "none";
     var lp = $("#locator-page"); if (lp && parts[0] !== "locator") lp.style.display = "none";
     var trp = $("#training-page"); if (trp && parts[0] !== "train") trp.style.display = "none";
-    if (parts[0] === "style" && BRANDS[parts[1]]) { openStyleGuide(parts[1]); return; }
-    if (parts[0] === "additional" && BRANDS[parts[1]]) { openAdditional(parts[1]); return; }
+    if (parts[0] === "style" && BRANDS.hasOwnProperty(parts[1])) { openStyleGuide(parts[1]); return; }
+    if (parts[0] === "additional" && BRANDS.hasOwnProperty(parts[1])) { openAdditional(parts[1]); return; }
     if (parts[0] === "materials") { openMaterials(); return; }
     if (parts[0] === "locator") { openLocator(); return; }
     if (parts[0] === "train") {
@@ -649,7 +650,7 @@
       "</div>" +
       // 1 — Watch
       '<div class="section-head"><span class="trn-sec-n">1</span><h2>Watch</h2></div>' +
-      '<p class="trn-lead">' + icon("info") + " Watch the how-to-use and cleaning videos — click a video to play it in the large viewer, or download it.</p>" +
+      '<p class="trn-lead">' + icon("info") + " Watch the how-to-use and cleaning videos — click a video to watch it in a new tab, or download it.</p>" +
       videoHubGridHTML(p) +
       // 2 — Learn
       '<div class="section-head"><span class="trn-sec-n">2</span><h2>Learn</h2></div>' +
@@ -702,14 +703,15 @@
       }).join("");
       return '<div class="trn-q" data-qi="' + qi + '">' +
         '<div class="trn-q-n">Question ' + (qi + 1) + " of " + t.quiz.length + "</div>" +
-        '<div class="trn-q-t">' + item.q + "</div>" +
-        '<div class="trn-choices">' + choices + "</div>" +
+        '<div class="trn-q-t" id="trn-qt-' + qi + '">' + item.q + "</div>" +
+        '<div class="trn-choices" role="radiogroup" aria-labelledby="trn-qt-' + qi + '">' + choices + "</div>" +
         '<div class="trn-why" hidden></div>' +
       "</div>";
     }).join("") +
       '<div class="trn-actions"><button type="button" class="btn lg" id="trn-submit">' + icon("check") + " Submit Answers</button>" +
         '<span class="trn-progress" id="trn-progress"></span></div>' +
     "</form>" +
+      '<p class="sr-only" id="trn-live" role="status"></p>' +
       '<div id="trn-result"></div>';
     box.innerHTML = questions;
 
@@ -739,7 +741,8 @@
       var pct = Math.round((correct / t.quiz.length) * 100);
       var passed = pct >= t.passPct;
       renderResult(p, t, correct, pct, passed);
-      $("#trn-result").scrollIntoView({ behavior: "smooth", block: "start" });
+      $("#trn-live").textContent = (passed ? "You passed. " : "Not passed. ") + "Score: " + pct + "%, " + correct + " of " + t.quiz.length + " correct.";
+      $("#trn-result").scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     });
   }
 
@@ -752,7 +755,11 @@
           "<span>Review the explanations above, then try again.</span></div>" +
         '<button class="btn" id="trn-retry">' + icon("refresh") + " Retry quiz</button>" +
       "</div>";
-      $("#trn-retry").addEventListener("click", function () { renderQuiz(p, t); window.scrollTo({ top: $("#trn-quiz").offsetTop - 80, behavior: "smooth" }); });
+      $("#trn-retry").addEventListener("click", function () {
+        renderQuiz(p, t);
+        var first = $('#trn-form input[type="radio"]'); if (first) first.focus({ preventScroll: true });
+        window.scrollTo({ top: $("#trn-quiz").offsetTop - 80, behavior: scrollBehavior() });
+      });
       return;
     }
     var saved = $("#trn-saved"); if (saved) saved.remove();   // only one #trn-cert at a time
@@ -801,7 +808,7 @@
       window.location.href = "mailto:" + CFG.orderEmail + "?subject=" +
         encodeURIComponent(name + " — Product Specialist Certification") + "&body=" + encodeURIComponent(body);
     });
-    box.scrollIntoView({ behavior: "smooth", block: "center" });
+    box.scrollIntoView({ behavior: scrollBehavior(), block: "center" });
     toast("Certified! 🎓");
   }
 
@@ -928,6 +935,7 @@
           if ($$(".loc-store", stores).length <= 1) { toast("At least one pharmacy is required"); return; }
           b.closest(".loc-store").remove();
           renumber();
+          $("#loc-add").focus({ preventScroll: true });
         });
       });
     }
@@ -991,6 +999,8 @@
   }
 
   // ---- rendering: detail ---------------------------------------------------
+  // Ticked files per product, kept while the visitor searches or opens another page.
+  var SELECTED = {};
   function openDetail(p, initialFolder, isHome) {
     var home = isHome || p === PRIMARY;
     $("#home").style.display = "none";
@@ -1014,7 +1024,7 @@
     folderNames.sort(function (a, b) { return folderRank(a) - folderRank(b); });
     // Deep-link straight to a folder (e.g. from a file search result).
     var active = (initialFolder && folderNames.indexOf(initialFolder) !== -1) ? initialFolder : folderNames[0];
-    var selected = {};   // fileKey -> file object; persists while switching folder tabs
+    var selected = SELECTED[pid(p)] || (SELECTED[pid(p)] = {});   // fileKey -> file object
 
     function folderFiles() { return p.folders[active] || []; }
     function selectedList() { return Object.keys(selected).map(function (k) { return selected[k]; }); }
@@ -1169,7 +1179,7 @@
         folderFiles().forEach(function (f) { toggle(f, on); });
         syncSelection();
       });
-      $("#sel-clear").addEventListener("click", function () { selected = {}; syncSelection(); });
+      $("#sel-clear").addEventListener("click", function () { Object.keys(selected).forEach(function (k) { delete selected[k]; }); syncSelection(); });
       $("#sel-dl").addEventListener("click", function () { downloadFiles(selectedList(), selectedList().length + " selected"); });
       $$(".catcard", d).forEach(function (t) {
         // Category cards sit directly above the gallery, so switching folders
@@ -1651,6 +1661,10 @@
     if (lbReturn && lbReturn.isConnected) lbReturn.focus();
     lbReturn = null;
   }
+  function reduceMotion() {
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+  function scrollBehavior() { return reduceMotion() ? "auto" : "smooth"; }
   function lbOpen() { return $("#lightbox").classList.contains("open"); }
 
   // ---- toast ---------------------------------------------------------------
@@ -1691,10 +1705,6 @@
     var rows = [], activeI = -1, isOpen = false;
 
     // Respect the OS "reduce motion" setting for the jump scroll + flash.
-    function reduceMotion() {
-      return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    }
-    function scrollBehavior() { return reduceMotion() ? "auto" : "smooth"; }
     var liveTimer = null;
     function announce(msg) {
       if (!live) return;
@@ -1877,7 +1887,7 @@
         b.addEventListener("click", function () { choose(rows[+b.getAttribute("data-i")]); });
       });
       activeI = rows.length ? 0 : -1; syncActive();
-      announce(footNote + (hidden ? ", showing top " + rows.length : ""));
+      announce(footNote.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") + (hidden ? ", showing top " + rows.length : ""));
     }
 
     function renderEmptyState() {
@@ -2025,7 +2035,7 @@
     if (navGuides) navGuides.addEventListener("click", function () {
       clearHash();
       openDetail(PRIMARY, "Logos", true);
-      var g = $("#docs-head"); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" });
+      var g = $("#docs-head"); if (g) g.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     });
     var homeLink = $("#home-link");
     if (homeLink) {
@@ -2085,7 +2095,7 @@
     if (toTop) {
       var onScroll = function () { toTop.classList.toggle("show", window.scrollY > 640); };
       window.addEventListener("scroll", onScroll, { passive: true });
-      toTop.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: "smooth" }); });
+      toTop.addEventListener("click", function () { window.scrollTo({ top: 0, behavior: scrollBehavior() }); });
       onScroll();
     }
 

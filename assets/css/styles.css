@@ -476,6 +476,7 @@ button.pkg-media { width: 100%; border: 0; padding: 0; font: inherit; }
 
 /* floating selection action bar */
 .selbar { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(24px); display: flex; align-items: center; gap: 18px; background: var(--ink); color: #fff; padding: 10px 12px 10px 22px; border-radius: var(--radius-pill); box-shadow: var(--shadow-lg); z-index: 85; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; }
+.selbar { width: max-content; max-width: calc(100vw - 24px); }
 .selbar.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
 .selbar .selcount { font-size: 13px; white-space: nowrap; }
 .selbar .selcount strong { font-weight: 700; }
@@ -569,8 +570,10 @@ a.logo-tile { cursor: pointer; }
 /* --------------------------------- LIGHTBOX ------------------------------- */
 .lightbox { position: fixed; inset: 0; background: rgba(10, 10, 10, 0.92); z-index: 100; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 40px; gap: 4px; }
 .lightbox.open { display: flex; }
+html:has(.lightbox.open) { overflow: hidden; }
+@media (max-height: 480px) { .lightbox { padding: 12px; } }
 .lb-stage { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
-.lightbox img { max-width: 90vw; max-height: 74vh; object-fit: contain; border-radius: 8px; }
+.lightbox img { max-width: 90vw; max-height: min(74vh, 100%); object-fit: contain; border-radius: 8px; }
 .lb-bar { width: 100%; max-width: 880px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 4px 2px; flex-wrap: wrap; }
 .lb-meta { min-width: 0; display: flex; align-items: baseline; gap: 10px; }
 .lb-name { font-size: 13px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -582,8 +585,8 @@ a.logo-tile { cursor: pointer; }
 .lb-bar .btn.ghost:hover { background: rgba(255, 255, 255, 0.12); }
 .lightbox .lb-close { position: absolute; top: 22px; right: 22px; width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,0.12); border: none; display: flex; align-items: center; justify-content: center; }
 .lightbox .lb-close svg { width: 20px; height: 20px; stroke: #fff; }
-.lightbox .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; background: rgba(255,255,255,0.12); border: none; display: none; align-items: center; justify-content: center; }
-.lightbox .lb-nav:hover { background: rgba(255,255,255,0.22); }
+.lightbox .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 46px; height: 46px; border-radius: 50%; background: rgba(10,10,10,0.6); border: 1px solid rgba(255,255,255,0.4); display: none; align-items: center; justify-content: center; }
+.lightbox .lb-nav:hover { background: rgba(10,10,10,0.8); }
 .lightbox .lb-nav svg { width: 22px; height: 22px; stroke: #fff; }
 .lightbox .lb-prev { left: 22px; }
 .lightbox .lb-next { right: 22px; }
@@ -628,7 +631,7 @@ a.logo-tile { cursor: pointer; }
   .section-head { flex-wrap: wrap; }
   .section-head::after { display: none; }
   .ess-wrap { grid-template-columns: 1fr; }
-  .selbar { left: 12px; right: 12px; bottom: 12px; transform: translateY(24px); gap: 10px; padding: 10px 12px; justify-content: space-between; }
+  .selbar { width: auto; left: 12px; right: 12px; bottom: 12px; transform: translateY(24px); gap: 10px; padding: 10px 12px; justify-content: space-between; }
   .selbar.show { transform: translateY(0); }
   .selbar .selcount { font-size: 12px; }
   .selbar .btn.sm { padding: 8px 12px; }
@@ -729,6 +732,7 @@ body.has-selection .to-top { opacity: 0; pointer-events: none; }
 .trn-choices { display: flex; flex-direction: column; gap: 9px; }
 .trn-choice { display: flex; align-items: center; gap: 11px; padding: 11px 14px; border: 1px solid var(--hair); border-radius: 10px; cursor: pointer; transition: border-color 0.12s, background 0.12s; }
 .trn-choice:hover { border-color: var(--ink); }
+.trn-choice:has(input:focus-visible) { outline: 3px solid var(--primary-600); outline-offset: 2px; }
 .trn-choice input { position: absolute; opacity: 0; pointer-events: none; }
 .trn-choice-mark { flex: 0 0 auto; width: 18px; height: 18px; border: 2px solid var(--hair); border-radius: 50%; position: relative; transition: border-color 0.12s; }
 .trn-choice input:checked + .trn-choice-mark { border-color: var(--ink); }
@@ -768,7 +772,7 @@ body.has-selection .to-top { opacity: 0; pointer-events: none; }
 .cert-top { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 700; color: var(--gold); }
 .cert-top svg { width: 18px; height: 18px; stroke: var(--gold); }
 .cert-award { font-family: var(--serif); font-size: 22px; font-weight: 800; margin-top: 20px; }
-.cert-name { font-family: var(--serif); font-size: clamp(30px, 5vw, 46px); font-weight: 800; letter-spacing: -0.02em; margin: 18px 0 6px; }
+.cert-name { font-family: var(--serif); font-size: clamp(30px, 5vw, 46px); font-weight: 800; letter-spacing: -0.02em; margin: 18px 0 6px; overflow-wrap: anywhere; }
 .cert-name::after { content: ""; display: block; width: 200px; height: 3px; background: var(--gold); margin: 12px auto 0; }
 .cert-desc { font-size: 13.5px; color: rgba(255,255,255,0.65); margin-top: 16px; }
 .cert-product { font-family: var(--serif); font-size: 24px; font-weight: 800; margin-top: 6px; }
@@ -1014,6 +1018,8 @@ body.has-selection .to-top { opacity: 0; pointer-events: none; }
    selection cue. The bar carries the state at 7:1. */
 .gs-row.active { box-shadow: inset 3px 0 0 var(--primary-600); }
 .gs-empty a { text-decoration: underline; }
+.gs-empty > div { min-width: 0; }
+.gs-empty strong { overflow-wrap: anywhere; }
 .gs-thumb { position: relative; flex: 0 0 auto; width: 42px; height: 42px; border-radius: 9px; border: 1px solid var(--hair); background: var(--mist); display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .gs-thumb img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
 .gs-thumb.is-video { background: var(--ink); border-color: var(--ink); }
@@ -1090,4 +1096,22 @@ html { scroll-padding-top: 84px; }
   .catgrid::-webkit-scrollbar { display: none; }
   .catcard { flex: 0 0 auto; min-width: 0; scroll-snap-align: start; padding: 8px 12px; }
   .catcard-name { font-size: 13.5px; white-space: nowrap; }
+}
+
+/* ------------------------------ HIGH CONTRAST ----------------------------- */
+@media (forced-colors: active) {
+  .trn-choice input:checked + .trn-choice-mark::after,
+  .trn-choice.is-correct .trn-choice-mark::after { background: Highlight; forced-color-adjust: none; }
+  .gs-row.active { outline: 2px solid Highlight; outline-offset: -2px; }
+  .nav-search-input:focus, .mat-field input:focus { outline: 2px solid Highlight; }
+}
+
+/* ---------------------------------- PRINT --------------------------------- */
+/* With a certificate on the page, print only the certificate. */
+@media print {
+  .nav { position: static; }
+  .toast, .to-top, .selbar { display: none; }
+  .cert, .cert-inner, .trn-hero { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body:has(#cert-card) :is(.nav, .foot, #trn-form, .trn-result, .trn-certform, .trn-certactions, #training-page > :not(#trn-quiz, #trn-saved)) { display: none; }
+  body:has(#cert-card) main.body { min-height: 0; }
 }
